@@ -1,66 +1,223 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+'use client';
+
+import { useEffect, useState, useCallback } from 'react';
+import GameBoard from '@/components/GameBoard';
+import DifficultySelector from '@/components/DifficultySelector';
+import VictoryModal from '@/components/VictoryModal';
+import { useGameState } from '@/hooks/useGameState';
+import { generateHint } from '@/lib/hintGenerator';
 
 export default function Home() {
-  return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.js file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+  const {
+    puzzle,
+    board,
+    difficulty,
+    timer,
+    moves,
+    isWon,
+    autoMarkX,
+    errors,
+    setAutoMarkX,
+    newGame,
+    handleCellClick,
+    handleCellDoubleClick,
+    resetBoard,
+  } = useGameState();
+
+  const [showSettings, setShowSettings] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [hint, setHint] = useState(null);
+  const [showHint, setShowHint] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const formatTime = useCallback((seconds) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  }, []);
+
+  const handleNewGame = useCallback((diff) => {
+    setIsLoading(true);
+    setHint(null);
+    setShowHint(false);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        newGame(diff);
+        setIsLoading(false);
+      }, 10);
+    });
+  }, [newGame]);
+
+  const handleHint = useCallback(() => {
+    if (!puzzle) return;
+    const h = generateHint(board, puzzle);
+    setHint(h);
+    setShowHint(true);
+  }, [board, puzzle]);
+
+  if (!mounted) {
+    return (
+      <main className="app">
+        <header className="header">
+          <div className="header-content">
+            <h1 className="title">
+              <span className="title-icon">👑</span>
+              Queens
+            </h1>
+            <p className="subtitle">Puzzle de Lógica</p>
+          </div>
+        </header>
       </main>
-    </div>
+    );
+  }
+
+  return (
+    <main className="app">
+      {/* Header */}
+      <header className="header">
+        <div className="header-content">
+          <h1 className="title">
+            <span className="title-icon">👑</span>
+            Queens
+          </h1>
+          <p className="subtitle">Puzzle de Lógica</p>
+        </div>
+      </header>
+
+      {/* Difficulty Selector */}
+      <DifficultySelector current={difficulty} onSelect={handleNewGame} />
+
+      {/* Game Controls */}
+      {puzzle && (
+        <div className="controls">
+          <div className="controls-left">
+            <div className="stat-display">
+              <span className="stat-icon-small">⏱️</span>
+              <span className="stat-text">{formatTime(timer)}</span>
+            </div>
+            <div className="stat-display">
+              <span className="stat-icon-small">👆</span>
+              <span className="stat-text">{moves}</span>
+            </div>
+          </div>
+          <div className="controls-right">
+            <button
+              className="control-btn control-btn--hint"
+              onClick={handleHint}
+              title="Dica"
+            >
+              💡
+            </button>
+            <button
+              className="control-btn"
+              onClick={() => setShowSettings(!showSettings)}
+              title="Configurações"
+            >
+              ⚙️
+            </button>
+            <button className="control-btn" onClick={resetBoard} title="Reiniciar">
+              🔄
+            </button>
+            <button
+              className="control-btn control-btn--primary"
+              onClick={() => handleNewGame(difficulty)}
+              title="Novo Jogo"
+            >
+              🎲
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Settings Panel */}
+      {showSettings && (
+        <div className="settings-panel">
+          <label className="setting-item">
+            <span className="setting-label">Auto-marcar ✕ ao colocar Rainha</span>
+            <div
+              className={`toggle ${autoMarkX ? 'toggle--active' : ''}`}
+              onClick={() => setAutoMarkX(!autoMarkX)}
+            >
+              <div className="toggle-thumb" />
+            </div>
+          </label>
+          <div className="setting-info">
+            <span className="info-icon">💡</span>
+            <span>Clique uma vez = ✕ &nbsp;|&nbsp; Dois cliques rápidos = 👑</span>
+          </div>
+        </div>
+      )}
+
+      {/* Hint Panel */}
+      {showHint && hint && (
+        <div className="hint-panel">
+          <div className="hint-header">
+            <span className="hint-icon">💡</span>
+            <span className="hint-title">Dica</span>
+            <button className="hint-close" onClick={() => setShowHint(false)}>✕</button>
+          </div>
+          <p className="hint-text">{hint.message}</p>
+        </div>
+      )}
+
+      {/* Game Board */}
+      {isLoading ? (
+        <div className="loading">
+          <div className="loading-spinner" />
+          <p>Gerando puzzle...</p>
+        </div>
+      ) : puzzle ? (
+        <GameBoard
+          puzzle={puzzle}
+          board={board}
+          errors={errors}
+          hintCells={showHint && hint ? hint.cells : []}
+          onCellClick={handleCellClick}
+          onCellDoubleClick={handleCellDoubleClick}
+        />
+      ) : (
+        <div className="start-screen">
+          <div className="start-crown">👑</div>
+          <h2>Bem-vindo ao Queens!</h2>
+          <p>Coloque uma rainha em cada linha, coluna e região colorida.</p>
+          <p className="start-rules">Rainhas não podem se tocar, nem na diagonal.</p>
+          <button className="start-btn" onClick={() => handleNewGame('easy')}>
+            Começar a Jogar
+          </button>
+        </div>
+      )}
+
+      {/* How to play */}
+      {puzzle && (
+        <div className="how-to-play">
+          <details>
+            <summary>📖 Como jogar</summary>
+            <div className="rules-content">
+              <ul>
+                <li><strong>1 clique</strong> = marcar ✕ (onde a rainha não pode estar)</li>
+                <li><strong>2 cliques rápidos</strong> = colocar 👑 Rainha</li>
+                <li>Coloque exatamente <strong>1 rainha</strong> por linha, coluna e região colorida</li>
+                <li>Rainhas <strong>não podem se tocar</strong>, nem na diagonal</li>
+                <li>O puzzle sempre pode ser resolvido por <strong>lógica</strong>, sem chute!</li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      )}
+
+      {/* Victory Modal */}
+      {isWon && (
+        <VictoryModal
+          timer={timer}
+          moves={moves}
+          onPlayAgain={() => handleNewGame(difficulty)}
+          onClose={() => { }}
+        />
+      )}
+    </main>
   );
 }
